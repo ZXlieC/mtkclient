@@ -841,7 +841,8 @@ class DAXML(metaclass=LogBase):
                     self.daconfig.storage.nand.spare_size = int(get_field(data, "spare_size"), 16)
                     self.daconfig.storage.nand.total_size = int(get_field(data, "total_size"), 16)
                     self.daconfig.storage.nand.cid = get_field(data, "id")
-                    self.daconfig.storage.nand.page_parity_size = int(get_field(data, "page_parity_size"), 16)
+                    if self.config.chipconfig.dacode != 0x0992:
+                        self.daconfig.storage.nand.page_parity_size = int(get_field(data, "page_parity_size"), 16)
                     self.daconfig.storage.nand.sub_type = get_field(data, "sub_type")
                     self.daconfig.storage.set_flash_size()
                 else:

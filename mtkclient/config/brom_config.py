@@ -515,7 +515,7 @@ hwconfig = {
         # ap_dma_mem
         # blacklist
         efuse_addr=0x11EC0000,
-        damode=DAmodes.XFLASH,
+        damode=DAmodes.XML,
         dacode=0x0992,
         name="MT6880/MT6890 Modem"),
     0x2601: Chipconfig(

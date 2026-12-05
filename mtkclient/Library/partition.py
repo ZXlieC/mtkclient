@@ -9,6 +9,7 @@ from mtkclient.Library.Partitions.pmt import pmt
 from mtkclient.Library.gui_utils import LogBase, logsetup
 from mtkclient.Library.Partitions.gpt import gpt
 from mtkclient.Library.realtime import MTKFileHandler
+from types import SimpleNamespace
 
 
 class Partition(metaclass=LogBase):
@@ -150,6 +151,50 @@ class Partition(metaclass=LogBase):
                     return data, mt
         return data, None
 
+    def parse_da_partition_table(self, data, partentries):
+        class DAPartitionTable:
+            def __init__(self, raw_data, entries, sectorsize, filesize):
+                self.raw_data = raw_data
+                self.sectorsize = sectorsize
+                self.filesize = filesize
+                self.partentries = []
+
+                for entry in entries:
+                    partition = SimpleNamespace(
+                        name=entry.name,
+                        sector=entry.start,
+                        sectors=entry.size,
+                        first_lba=entry.start,
+                        last_lba=entry.start + entry.size - 1,
+                        type=1,
+                        flags=0,
+                        unique=b"",
+                        entryoffset=0
+                    )
+                    self.partentries.append(partition)
+
+            def print(self):
+                mstr = f"\nPartition Table:\n-------------\n"
+                id = 0
+                for partition in self.partentries:
+                    name = partition.name if partition.name != "" else str(id)
+                    id += 1
+                    mstr += ("{:20} Offset 0x{:016x}, Length 0x{:016x}").format(
+                        name + ":", partition.sector, partition.sectors)
+                    mstr += "\n"
+                mstr += ("\nTotal disk size:0x{:016x}, sectors:0x{:016x}\n".format(self.filesize,
+                                                                                partition.sector + partition.sectors))
+                print(mstr)
+
+        table = DAPartitionTable(
+            data.encode("utf-8") if isinstance(data, str) else data,
+            partentries,
+            self.config.pagesize,
+            self.mtk.daloader.daconfig.storage.flashsize
+        )
+
+        return table.raw_data, table
+
     def get_gpt(self, gpt_settings, parttype: str = "user") -> tuple:
         fh = MTKFileHandler(mtk=self.mtk, parttype=parttype)
         fh.pagesize = self.config.pagesize
@@ -181,6 +226,12 @@ class Partition(metaclass=LogBase):
                 return None, None
             else:
                 return partdata, partentries
+        elif data[:10] == b"BOOTLOADER" and self.read_pmt is not None:
+            partdata, partentries = self.read_pmt()
+            if partdata == b"":
+                return None, None
+            else:
+                return self.parse_da_partition_table(partdata, partentries)
         elif data[0x1FE:0x200] == b"\x55\xAA" and self.read_pmt is not None:
             return self.parse_mbr(fh, gpt_settings, offset=0)
         else:
